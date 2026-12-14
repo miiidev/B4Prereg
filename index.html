@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B4Prereg — IIUM KICT Timetable Planner</title>
+  <meta name="description" content="IIUM KICT pre-registration course timetable planner for BCS and BIT students. Build clash-free schedules, preview sections, and auto-fill the best weekly timetable.">
+  <meta name="theme-color" content="#0d5c56">
+  <meta property="og:title" content="B4Prereg — IIUM KICT Timetable Planner">
+  <meta property="og:description" content="Plan your IIUM KICT (BCS & BIT) 2026/2027 Semester 2 timetable, check clashes, and auto-fill the best sections before registration.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="4" width="7" height="8" rx="1.75" fill="#E2A625"/>
+          <rect x="13" y="8" width="8" height="12" rx="1.75" fill="#FFFFFF" fill-opacity="0.92"/>
+          <rect x="3" y="14" width="7" height="6" rx="1.75" fill="#6FD1C6"/>
+        </svg>
+      </div>
+      <div class="brand-title">
+        <h1>B4Prereg</h1>
+        <span class="pill pill-teal" id="progBadge">KICT · BIT</span>
+        <span class="session-label" id="sessionSub">2026/2027 Sem 2</span>
+      </div>
+    </div>
+
+    <div class="stats" aria-label="Timetable summary">
+      <span class="pill pill-neutral"><b id="sC">0</b> courses</span>
+      <span class="pill pill-neutral"><b id="sH">0</b> credit hrs</span>
+      <span class="pill pill-ok" id="sXw"><b id="sX">0</b> clashes</span>
+    </div>
+
+    <div class="top-actions no-print">
+      <button type="button" id="printBtn">Print / PDF</button>
+      <button type="button" class="pri" id="copy">Copy sections</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main class="timetable-pane">
+      <div class="alerts" id="alerts"></div>
+
+      <div class="solver-toolbar no-print">
+        <div class="tb-group">
+          <button type="button" class="pri" id="find">Fill the rest</button>
+          <button type="button" id="clrAuto">Clear auto</button>
+        </div>
+        <div class="tb-group tb-filters">
+          <label class="filter-select" aria-label="Earliest start time">
+            <span>Start:</span>
+            <select id="early">
+              <option value="0">Any time</option>
+              <option value="540">9:00 AM+</option>
+              <option value="600">10:00 AM+</option>
+              <option value="660">11:00 AM+</option>
+              <option value="720">12:00 PM+</option>
+            </select>
+          </label>
+          <label class="filter-pill">
+            <input type="checkbox" id="nofri">
+            <span>No Friday</span>
+          </label>
+          <label class="filter-pill">
+            <input type="checkbox" id="no500" checked>
+            <span>Skip 500+</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="grid"></div>
+
+      <section class="best-strip no-print" id="bestStrip">
+        <div class="best-hdr">
+          <h2 id="combo">Auto-fill clash-free timetables</h2>
+          <span class="muted">Ranked by fewest campus days, then shortest daily span</span>
+        </div>
+        <div class="best-grid" id="res"></div>
+      </section>
+    </main>
+
+    <aside class="inspector no-print" aria-label="Course inspector">
+      <div class="seg-tabs" role="tablist" aria-label="Inspector sections">
+        <button type="button" role="tab" class="seg-tab active" data-tab="courses" aria-selected="true">My courses (<span id="tabCount">0</span>)</button>
+        <button type="button" role="tab" class="seg-tab" data-tab="plan" aria-selected="false">Study plan</button>
+        <button type="button" role="tab" class="seg-tab" data-tab="import" aria-selected="false">Add / Paste</button>
+      </div>
+
+      <!-- TAB 1: MY COURSES -->
+      <div class="tab-panel active" id="panel-courses" role="tabpanel">
+        <div class="search-wrap">
+          <input id="q" list="cat" placeholder="Add course code or title (e.g. BIIT 2305)…" autocomplete="off" aria-label="Add a course">
+          <datalist id="cat"></datalist>
+        </div>
+        <p class="hint-line">Hover a section pill to preview it on the grid. Tap to lock it in.</p>
+        <div id="list" class="course-list"></div>
+      </div>
+
+      <!-- TAB 2: STUDY PLAN & ELECTIVES -->
+      <div class="tab-panel" id="panel-plan" role="tabpanel">
+        <div class="panel-card">
+          <h2>KICT Study Plan (Batch 261+)</h2>
+          <div class="prog-toggle" role="radiogroup" aria-label="Programme">
+            <button type="button" class="prog-btn" data-prog="BCS">BCS (Computer Science)</button>
+            <button type="button" class="prog-btn active" data-prog="BIT">BIT (Info Tech)</button>
+          </div>
+          <div class="form-grid">
+            <label class="field w">
+              <span>Semester</span>
+              <select id="pSem"></select>
+            </label>
+            <label class="field">
+              <span>Religion</span>
+              <select id="pRel">
+                <option value="M">Muslim</option>
+                <option value="NM">Non-Muslim</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Nationality</span>
+              <select id="pNat">
+                <option value="MY">Malaysian</option>
+                <option value="N">Nusantara</option>
+                <option value="I">Other international</option>
+              </select>
+            </label>
+            <button type="button" class="w pri" id="pLoad">Load courses</button>
+          </div>
+          <p class="muted" id="pNote" style="margin:8px 0 0"></p>
+          <p class="muted" style="margin:6px 0 0;font-size:12px">Codes follow IIUM StudentOnline where they differ from the PDF: LEED 1201, LQAD 2123, MPUG 3132, MPUG 3162. LMBD 2204 has more sections than LMBD 3204; live Usrah sections are CCUB 1011–1062.</p>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-hdr">
+            <h2><span id="elProgLabel">BIT</span> Field Electives</h2>
+            <span class="pill pill-teal" id="elTrackCount">5 tracks</span>
+          </div>
+          <div class="track-pills" id="trackPills"></div>
+          <div class="elective-list" id="electivesBrowser"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: ADD / PASTE -->
+      <div class="tab-panel" id="panel-import" role="tabpanel">
+        <div class="panel-card">
+          <h2>Paste from StudentOnline</h2>
+          <p class="muted" id="loadedDesc" style="margin:0 0 10px"></p>
+          <textarea id="paste" placeholder="CSCI 1300   1   INTRODUCTION TO COMPUTER PROGRAMMING   3   MW   830 - 950 AM   ICT LR 1   ..."></textarea>
+          <div class="row" style="margin-top:8px">
+            <button type="button" class="pri" id="parse">Read pasted schedule</button>
+            <button type="button" id="clearCat">Clear loaded data</button>
+          </div>
+          <p class="muted" id="catInfo" style="margin:8px 0 0;font-size:12.5px"></p>
+        </div>
+
+        <div class="panel-card">
+          <h2>Add a section by hand</h2>
+          <form id="mf" class="form-grid">
+            <label class="field">
+              <span>Course code</span>
+              <input id="mCode" placeholder="BIIT 1302" required>
+            </label>
+            <label class="field">
+              <span>Section</span>
+              <input id="mSec" placeholder="1" required>
+            </label>
+            <label class="field w">
+              <span>Title (optional)</span>
+              <input id="mTitle" placeholder="Organisational Informatics">
+            </label>
+            <label class="field">
+              <span>Credit hours</span>
+              <input id="mChr" type="number" min="0" max="12" step="0.5" placeholder="3">
+            </label>
+            <label class="field">
+              <span>Venue</span>
+              <input id="mVen" placeholder="ICT LR 12">
+            </label>
+            <div class="w days" id="mDays"></div>
+            <label class="field">
+              <span>Start</span>
+              <input id="mS" type="time" value="08:30" required>
+            </label>
+            <label class="field">
+              <span>End</span>
+              <input id="mE" type="time" value="09:50" required>
+            </label>
+            <button type="submit" class="w pri">Add section</button>
+          </form>
+          <p class="muted" style="margin:8px 0 0;font-size:12px">For a section meeting at two different times, add it twice with the same code and section.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="no-print">
+    B4Prereg · Unofficial IIUM KICT timetable planner · Always verify final sections, venues, and seats on IIUM StudentOnline.
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
